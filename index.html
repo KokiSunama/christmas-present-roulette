@@ -184,7 +184,7 @@
 <canvas id="confetti"></canvas>
 
 <main>
-  <h1>🎄 プレゼント交換ルーレット 🎁</h1>
+  <h1 id="title">🎄 プレゼント交換ルーレット 🎁</h1>
   <p class="sub">自分のプレゼントは絶対に当たらないよ</p>
 
   <!-- ===== 設定画面 ===== -->
@@ -775,7 +775,20 @@
     else confRunning = false;
   }
 
-  addEventListener('resize', () => { resizeSnow(); resizeConf(); });
+  // タイトルが1行に収まるまで文字を小さくする(スマホの文字サイズ設定が大きくても改行しないように)
+  function fitTitle() {
+    const h = $('title');
+    h.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(h).fontSize);
+    while (size > 12 && h.scrollWidth > h.clientWidth) {
+      size -= 0.5;
+      h.style.fontSize = size + 'px';
+    }
+  }
+  fitTitle();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+
+  addEventListener('resize', () => { resizeSnow(); resizeConf(); fitTitle(); });
 
   // ---------- init ----------
   load();
