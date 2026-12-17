@@ -129,7 +129,13 @@
     display: flex; justify-content: space-between; align-items: center; gap: 8px;
     padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.2); font-size: .95rem;
   }
-  .done-list .gift { color: var(--gold); font-weight: bold; white-space: nowrap; }
+  .done-list .gift { color: var(--gold); font-weight: bold; text-align: right; }
+  .done-list .gift small { color: var(--muted); font-weight: normal; }
+  .now {
+    text-align: center; margin: -8px auto 16px; min-height: 2.2em;
+    font-size: 1.15rem; font-weight: bold; word-break: break-all;
+  }
+  .now .n { color: var(--gold); font-size: 1.4rem; }
   .done-list .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* --- modal --- */
@@ -144,7 +150,9 @@
   }
   .modal-box .m-who { font-size: 1rem; color: var(--muted); margin: 0 0 6px; word-break: break-all; }
   .modal-box .m-gift { font-size: 4.5rem; line-height: 1; margin: 6px 0; }
-  .modal-box .m-num { font-size: 2.6rem; font-weight: bold; color: var(--gold); margin: 0 0 18px; }
+  .modal-box .m-num { font-size: 2.6rem; font-weight: bold; color: var(--gold); margin: 0 0 6px; }
+  .modal-box .m-from { font-size: 1.2rem; margin: 0 0 20px; word-break: break-all; }
+  .modal-box .m-from b { color: var(--gold); font-size: 1.5rem; }
   .modal-box .m-text { font-size: 1rem; margin: 0 0 18px; line-height: 1.6; }
   .modal-box .btn + .btn { margin-top: 10px; }
   @keyframes fade { from { opacity: 0; } }
@@ -216,6 +224,7 @@
       <canvas id="wheel" width="720" height="720"></canvas>
       <div class="hub">🎁</div>
     </div>
+    <p class="now" id="nowLabel"></p>
 
     <button class="btn" id="spinBtn">ルーレットを回す!</button>
 
@@ -246,6 +255,7 @@
     <p class="m-who" id="mWho"></p>
     <div class="m-gift">🎁</div>
     <p class="m-num" id="mNum"></p>
+    <p class="m-from" id="mFrom"></p>
     <button class="btn gold" id="nextBtn">次の人へ</button>
   </div>
 </div>
@@ -402,6 +412,21 @@
     return list;
   }
 
+  // 幅に収まるまでフォントを小さくし、それでも無理なら末尾を「…」で省略して描く
+  function fitText(text, maxW, maxFs, minFs, y) {
+    const font = (s) => `bold ${s}px "Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif`;
+    let s = maxFs;
+    ctx.font = font(s);
+    while (s > minFs && ctx.measureText(text).width > maxW) { s -= 2; ctx.font = font(s); }
+    let t = text;
+    if (ctx.measureText(t).width > maxW) {
+      const chars = [...text];
+      while (chars.length > 1 && ctx.measureText(chars.join('') + '…').width > maxW) chars.pop();
+      t = chars.join('') + '…';
+    }
+    ctx.fillText(t, 0, y);
+  }
+
   function drawWheel() {
     const W = wheel.width, R = W / 2;
     ctx.clearRect(0, 0, W, W);
@@ -435,7 +460,7 @@
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,.5)';
       ctx.shadowBlur = 6;
-      ctx.translate(R * 0.7, 0);
+      ctx.translate(R * 0.8, 0);
       ctx.rotate(Math.PI / 2);
       const label = String(segments[j] + 1);
       ctx.fillText(label, 0, 0);
@@ -444,8 +469,30 @@
         const w = ctx.measureText(label).width;
         ctx.fillRect(-w / 2, fs * 0.42, w, Math.max(4, fs * 0.08));
       }
+      // 持ってきた人の名前(番号の内側)
+      const nameR = 0.5;
+      const maxW = k > 2 ? 2 * R * nameR * Math.sin(seg / 2) * 0.88 : R * 0.9;
+      fitText(displayName(segments[j]), maxW, Math.min(60, fs * 0.6), 30, (R * (0.8 - nameR)));
       ctx.restore();
     }
+  }
+
+  // 針(上)が今指しているマスを、ルーレットの下に表示する
+  function setNow(idx) {
+    const el = $('nowLabel');
+    const g = segments[idx];
+    if (g === undefined) { el.textContent = ''; return; }
+    el.textContent = '';
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = `🎁 ${g + 1}番`;
+    el.append(n, ` ${displayName(g)} から`);
+  }
+  function updateNow(deg) {
+    const k = segments.length;
+    if (!k) return;
+    const at = ((360 - (((deg % 360) + 360) % 360)) % 360);
+    setNow(Math.min(k - 1, Math.floor(at / (360 / k))));
   }
 
   function setRotation(deg, animate) {
@@ -465,9 +512,11 @@
     segments = remainingFor(person);
     drawWheel();
     if (resetWheel) {
-      state.rotation = 0;
-      setRotation(0, false);
+      // 針がマスの境目ではなく、最初のマスの真ん中を指すように置く
+      state.rotation = -180 / segments.length;
+      setRotation(state.rotation, false);
     }
+    updateNow(state.rotation);
     $('spinBtn').disabled = false;
     renderDone();
   }
@@ -484,7 +533,11 @@
       nm.textContent = displayName(p);
       const gift = document.createElement('span');
       gift.className = 'gift';
-      gift.textContent = `🎁 ${state.assign[p] + 1}番`;
+      const g = state.assign[p];
+      gift.textContent = `🎁 ${g + 1}番 `;
+      const sm = document.createElement('small');
+      sm.textContent = `(${displayName(g)}から)`;
+      gift.appendChild(sm);
       li.append(nm, gift);
       ul.appendChild(li);
     });
@@ -517,6 +570,7 @@
       spinning = false;
       state.step += 1;
       save();
+      updateNow(state.rotation);
       showWin(person, target);
     }, SPIN_MS + 150);
   }
@@ -567,7 +621,7 @@
           const [a, b] = v[1].split(',').map(Number);
           const deg = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
           const idx = Math.floor(((360 - deg) % 360) / segDeg);
-          if (last !== null && idx !== last) tick();
+          if (last !== null && idx !== last) { tick(); setNow(idx); }
           last = idx;
         }
       }
@@ -580,6 +634,11 @@
   function showWin(person, gift) {
     $('mWho').textContent = `${displayName(person)} がもらうのは…`;
     $('mNum').textContent = `${gift + 1} 番!`;
+    const from = $('mFrom');
+    from.textContent = '';
+    const b = document.createElement('b');
+    b.textContent = displayName(gift);
+    from.append(b, ' からのプレゼント!');
     $('nextBtn').textContent = state.step >= state.count ? '結果発表へ!' : '次の人へ';
     $('winModal').classList.remove('hidden');
     chime();
