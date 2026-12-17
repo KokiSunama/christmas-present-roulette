@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<title>プレゼント交換ルーレット</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<style>
+  :root {
+    --bg1: #0f3d2e;
+    --bg2: #082219;
+    --red: #c8102e;
+    --red-dark: #8e0b20;
+    --green: #1e7a4c;
+    --gold: #f2c14e;
+    --cream: #fff8e7;
+    --text: #fff8e7;
+    --muted: rgba(255, 248, 231, 0.7);
+    --card: rgba(255, 255, 255, 0.08);
+    --card-border: rgba(242, 193, 78, 0.35);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    color: var(--text);
+    background: radial-gradient(ellipse at top, var(--bg1), var(--bg2) 70%) fixed;
+    overflow-x: hidden;
+  }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  main {
+    position: relative; z-index: 1;
+    max-width: 480px; margin: 0 auto;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    min-height: 100%;
+  }
+  h1 {
+    font-size: 1.5rem; text-align: center; margin: 8px 0 4px;
+    color: var(--gold); text-shadow: 0 2px 8px rgba(0,0,0,.4);
+    letter-spacing: .05em;
+  }
+  .sub { text-align: center; color: var(--muted); font-size: .85rem; margin: 0 0 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 16px; padding: 16px; margin-bottom: 14px;
+    backdrop-filter: blur(4px);
+  }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; color: var(--gold); }
+  .hidden { display: none !important; }
+
+  /* --- buttons --- */
+  button { font-family: inherit; cursor: pointer; }
+  .btn {
+    display: block; width: 100%; border: none; border-radius: 999px;
+    padding: 14px 20px; font-size: 1.1rem; font-weight: bold;
+    color: #fff; background: linear-gradient(180deg, #e0213f, var(--red-dark));
+    box-shadow: 0 4px 0 #5c0715, 0 6px 16px rgba(0,0,0,.35);
+    transition: transform .08s, box-shadow .08s, opacity .2s;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #5c0715, 0 3px 8px rgba(0,0,0,.35); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.gold { background: linear-gradient(180deg, #ffd978, #d79b1c); color: #4a2a00; box-shadow: 0 4px 0 #8a5d00, 0 6px 16px rgba(0,0,0,.35); }
+  .btn.ghost {
+    background: transparent; border: 1px solid var(--card-border); color: var(--muted);
+    box-shadow: none; font-size: .9rem; padding: 10px 16px; font-weight: normal;
+  }
+
+  /* --- setup --- */
+  .count-row { display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .count-row button {
+    width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--card-border);
+    background: rgba(255,255,255,.1); color: var(--text); font-size: 1.6rem; line-height: 1;
+  }
+  .count-row button:disabled { opacity: .3; }
+  .count-num { font-size: 2.4rem; font-weight: bold; min-width: 3ch; text-align: center; color: var(--gold); }
+  .count-unit { font-size: 1rem; color: var(--muted); }
+  .name-list { display: grid; gap: 8px; }
+  .name-row { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    flex: none; width: 40px; height: 40px; border-radius: 10px;
+    display: grid; place-items: center; font-weight: bold; font-size: .95rem;
+    background: var(--green); border: 1px solid var(--gold); color: #fff;
+  }
+  .name-row input {
+    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25);
+    color: var(--text); font-size: 1rem; font-family: inherit;
+  }
+  .name-row input::placeholder { color: rgba(255,248,231,.4); }
+  .hint { font-size: .8rem; color: var(--muted); margin: 10px 0 0; line-height: 1.5; }
+  .seg { display: flex; background: rgba(0,0,0,.25); border-radius: 999px; padding: 4px; }
+  .seg button {
+    flex: 1; border: none; border-radius: 999px; padding: 10px; font-size: .95rem;
+    background: transparent; color: var(--muted);
+  }
+  .seg button.on { background: var(--green); color: #fff; font-weight: bold; }
+
+  /* --- spin --- */
+  .progress { text-align: center; color: var(--muted); font-size: .9rem; margin-bottom: 4px; }
+  .turn {
+    text-align: center; font-size: 1.6rem; font-weight: bold; margin: 0 0 4px;
+    word-break: break-all;
+  }
+  .turn .who { color: var(--gold); }
+  .turn-note { text-align: center; font-size: .8rem; color: var(--muted); margin: 0 0 12px; }
+  .wheel-wrap { position: relative; width: min(82vw, 360px); aspect-ratio: 1; margin: 34px auto 22px; }
+  .wheel-wrap canvas {
+    width: 100%; height: 100%; border-radius: 50%;
+    box-shadow: 0 0 0 6px var(--gold), 0 0 0 10px var(--red-dark), 0 10px 30px rgba(0,0,0,.5);
+    will-change: transform;
+  }
+  .pointer {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; z-index: 2;
+    border-left: 18px solid transparent; border-right: 18px solid transparent;
+    border-top: 34px solid var(--gold);
+    filter: drop-shadow(0 3px 3px rgba(0,0,0,.5));
+  }
+  .hub {
+    position: absolute; top: 50%; left: 50%; width: 22%; aspect-ratio: 1;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe9a8, #c98f12);
+    border: 3px solid #fff8e7; display: grid; place-items: center;
+    font-size: clamp(1.4rem, 7vw, 2rem); box-shadow: 0 2px 8px rgba(0,0,0,.4);
+  }
+  .done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .done-list li {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.2); font-size: .95rem;
+  }
+  .done-list .gift { color: var(--gold); font-weight: bold; white-space: nowrap; }
+  .done-list .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* --- modal --- */
+  .modal {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    background: rgba(0,0,0,.6); padding: 24px; animation: fade .2s;
+  }
+  .modal-box {
+    width: 100%; max-width: 360px; text-align: center; border-radius: 20px; padding: 24px 20px;
+    background: linear-gradient(180deg, #1b5a40, #0d3324); border: 2px solid var(--gold);
+    box-shadow: 0 10px 40px rgba(0,0,0,.6); animation: pop .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  .modal-box .m-who { font-size: 1rem; color: var(--muted); margin: 0 0 6px; word-break: break-all; }
+  .modal-box .m-gift { font-size: 4.5rem; line-height: 1; margin: 6px 0; }
+  .modal-box .m-num { font-size: 2.6rem; font-weight: bold; color: var(--gold); margin: 0 0 18px; }
+  .modal-box .m-text { font-size: 1rem; margin: 0 0 18px; line-height: 1.6; }
+  .modal-box .btn + .btn { margin-top: 10px; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+
+  /* --- result --- */
+  .result-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .result-list li {
+    padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,.25);
+    border-left: 4px solid var(--red);
+    opacity: 0; transform: translateY(8px); animation: rise .4s forwards;
+  }
+  .result-list li:nth-child(even) { border-left-color: var(--green); }
+  .r-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .r-name { font-weight: bold; font-size: 1.05rem; word-break: break-all; }
+  .r-gift { color: var(--gold); font-weight: bold; white-space: nowrap; }
+  .r-from { font-size: .9rem; color: var(--muted); margin-top: 4px; word-break: break-all; }
+  .r-from b { color: var(--cream); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+
+  .stack { display: grid; gap: 10px; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<canvas id="confetti"></canvas>
+
+<main>
+  <h1>🎄 プレゼント交換ルーレット 🎁</h1>
+  <p class="sub">自分のプレゼントは絶対に当たらないよ</p>
+
+  <!-- ===== 設定画面 ===== -->
+  <section id="setup">
+    <div class="card">
+      <h2>参加人数</h2>
+      <div class="count-row">
+        <button id="minus" aria-label="減らす">−</button>
+        <div><span class="count-num" id="count">6</span><span class="count-unit">人</span></div>
+        <button id="plus" aria-label="増やす">＋</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>名前とプレゼント番号</h2>
+      <div class="name-list" id="nameList"></div>
+      <p class="hint">左の番号＝その人が持ってきたプレゼントの番号だよ。プレゼントに番号を貼っておいてね。名前は空欄でもOK(「1番さん」になる)。</p>
+    </div>
+
+    <div class="card">
+      <h2>回す順番</h2>
+      <div class="seg" id="orderSeg">
+        <button data-order="number" class="on">番号順</button>
+        <button data-order="random">ランダム</button>
+      </div>
+    </div>
+
+    <button class="btn gold" id="startBtn">スタート!</button>
+  </section>
+
+  <!-- ===== ルーレット画面 ===== -->
+  <section id="spin" class="hidden">
+    <p class="progress" id="progress"></p>
+    <p class="turn"><span class="who" id="turnName"></span> の番!</p>
+    <p class="turn-note" id="turnNote"></p>
+
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheel" width="720" height="720"></canvas>
+      <div class="hub">🎁</div>
+    </div>
+
+    <button class="btn" id="spinBtn">ルーレットを回す!</button>
+
+    <div class="card" id="doneCard" style="margin-top:18px">
+      <h2>もらったプレゼント</h2>
+      <ul class="done-list" id="doneList"></ul>
+    </div>
+
+    <button class="btn ghost" id="resetBtn1">最初からやり直す</button>
+  </section>
+
+  <!-- ===== 結果画面 ===== -->
+  <section id="result" class="hidden">
+    <div class="card">
+      <h2>🎉 誰から誰へ? 結果発表!</h2>
+      <ul class="result-list" id="resultList"></ul>
+    </div>
+    <div class="stack">
+      <button class="btn gold" id="againBtn">同じメンバーでもう一回</button>
+      <button class="btn ghost" id="resetBtn2">最初の設定に戻る</button>
+    </div>
+  </section>
+</main>
+
+<!-- 当選モーダル -->
+<div class="modal hidden" id="winModal">
+  <div class="modal-box">
+    <p class="m-who" id="mWho"></p>
+    <div class="m-gift">🎁</div>
+    <p class="m-num" id="mNum"></p>
+    <button class="btn gold" id="nextBtn">次の人へ</button>
+  </div>
+</div>
+
+<!-- 確認モーダル -->
+<div class="modal hidden" id="confirmModal">
+  <div class="modal-box">
+    <p class="m-text" id="cText"></p>
+    <button class="btn" id="cYes">やり直す</button>
+    <button class="btn ghost" id="cNo">キャンセル</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const MIN = 3, MAX = 20;
+  const STORE_KEY = 'xmas-present-roulette-v1';
+  const SPIN_MS = 4800;
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- state ----------
+  // phase: 'setup' | 'spin' | 'result'
+  // names[i]: 参加者 i の名前(= プレゼント i+1 番の持ち主)
+  // assign[i]: 参加者 i がもらうプレゼントの index(誰も自分のを引かない並び)
+  // order: 回す順番(参加者 index の配列)
+  // step: 何人目まで回し終わったか
+  let state = {
+    phase: 'setup',
+    count: 6,
+    names: Array(6).fill(''),
+    orderMode: 'number',
+    assign: [],
+    order: [],
+    step: 0,
+    rotation: 0,
+  };
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && typeof s === 'object' && Array.isArray(s.names)) state = Object.assign(state, s);
+    } catch (e) {}
+  }
+
+  // ---------- random ----------
+  function randInt(n) {
+    if (window.crypto && crypto.getRandomValues) {
+      // 剰余バイアスを避ける
+      const limit = Math.floor(0x100000000 / n) * n;
+      const buf = new Uint32Array(1);
+      do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+      return buf[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  // 誰も自分のプレゼントを引かない割り当てを、全パターンから均等にランダムで1つ選ぶ
+  // (シャッフルして自分のが混ざってたら引き直す。成功率は約37%なので一瞬で終わる)
+  function makeDerangement(n) {
+    const base = [...Array(n).keys()];
+    for (;;) {
+      const p = shuffle(base);
+      if (p.every((v, i) => v !== i)) return p;
+    }
+  }
+
+  const displayName = (i) => (state.names[i] || '').trim() || `${i + 1}番さん`;
+
+  // ---------- screens ----------
+  function show(phase) {
+    state.phase = phase;
+    $('setup').classList.toggle('hidden', phase !== 'setup');
+    $('spin').classList.toggle('hidden', phase !== 'spin');
+    $('result').classList.toggle('hidden', phase !== 'result');
+    save();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- setup ----------
+  function renderSetup() {
+    $('count').textContent = state.count;
+    $('minus').disabled = state.count <= MIN;
+    $('plus').disabled = state.count >= MAX;
+    const list = $('nameList');
+    // 入力中のフォーカスを壊さないよう、行数が変わったときだけ作り直す
+    if (list.children.length !== state.count) {
+      list.innerHTML = '';
+      for (let i = 0; i < state.count; i++) {
+        const row = document.createElement('div');
+        row.className = 'name-row';
+        row.innerHTML = `<div class="badge">${i + 1}</div>`;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 16;
+        input.placeholder = `${i + 1}番さん`;
+        input.value = state.names[i] || '';
+        input.addEventListener('input', () => { state.names[i] = input.value; save(); });
+        row.appendChild(input);
+        list.appendChild(row);
+      }
+    }
+    document.querySelectorAll('#orderSeg button').forEach((b) =>
+      b.classList.toggle('on', b.dataset.order === state.orderMode));
+  }
+  function setCount(n) {
+    n = Math.max(MIN, Math.min(MAX, n));
+    state.count = n;
+    state.names = Array.from({ length: n }, (_, i) => state.names[i] || '');
+    save();
+    renderSetup();
+  }
+  $('minus').onclick = () => setCount(state.count - 1);
+  $('plus').onclick = () => setCount(state.count + 1);
+  document.querySelectorAll('#orderSeg button').forEach((b) => {
+    b.onclick = () => { state.orderMode = b.dataset.order; save(); renderSetup(); };
+  });
+
+  function startGame() {
+    const n = state.count;
+    state.assign = makeDerangement(n);
+    const idx = [...Array(n).keys()];
+    state.order = state.orderMode === 'random' ? shuffle(idx) : idx;
+    state.step = 0;
+    state.rotation = 0;
+    show('spin');
+    renderSpin(true);
+  }
+  $('startBtn').onclick = startGame;
+
+  // ---------- wheel ----------
+  const wheel = $('wheel');
+  const ctx = wheel.getContext('2d');
+  const COLORS = ['#c8102e', '#1e7a4c', '#d79b1c', '#8e0b20', '#2a9d63', '#b5651d'];
+  let segments = []; // 円盤に並んでいるプレゼント index
+  let spinning = false;
+
+  // 今の人に当たる可能性のあるプレゼント(=まだ残っていて、自分のじゃないもの)
+  function remainingFor(person) {
+    const taken = new Set(state.order.slice(0, state.step).map((p) => state.assign[p]));
+    const list = [];
+    for (let g = 0; g < state.count; g++) if (!taken.has(g) && g !== person) list.push(g);
+    return list;
+  }
+
+  function drawWheel() {
+    const W = wheel.width, R = W / 2;
+    ctx.clearRect(0, 0, W, W);
+    const k = segments.length;
+    const seg = (Math.PI * 2) / k;
+    for (let j = 0; j < k; j++) {
+      const a0 = -Math.PI / 2 + j * seg, a1 = a0 + seg;
+      ctx.beginPath();
+      ctx.moveTo(R, R);
+      ctx.arc(R, R, R, a0, a1);
+      ctx.closePath();
+      // 隣同士・最初と最後が同じ色にならないように
+      let c = COLORS[j % COLORS.length];
+      if (k > 1 && j === k - 1 && COLORS[(k - 1) % COLORS.length] === COLORS[0]) c = COLORS[1];
+      ctx.fillStyle = c;
+      ctx.fill();
+      if (k > 1) {
+        ctx.strokeStyle = 'rgba(255,248,231,.85)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      // 番号
+      const mid = a0 + seg / 2;
+      ctx.save();
+      ctx.translate(R, R);
+      ctx.rotate(mid);
+      const fs = Math.max(34, Math.min(96, 360 / Math.max(k, 3)));
+      ctx.font = `bold ${fs}px "Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif`;
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,.5)';
+      ctx.shadowBlur = 6;
+      ctx.translate(R * 0.7, 0);
+      ctx.rotate(Math.PI / 2);
+      const label = String(segments[j] + 1);
+      ctx.fillText(label, 0, 0);
+      // 逆さまでも 6 と 9 を見分けられるように下線をつける
+      if (label === '6' || label === '9') {
+        const w = ctx.measureText(label).width;
+        ctx.fillRect(-w / 2, fs * 0.42, w, Math.max(4, fs * 0.08));
+      }
+      ctx.restore();
+    }
+  }
+
+  function setRotation(deg, animate) {
+    wheel.style.transition = animate
+      ? `transform ${SPIN_MS}ms cubic-bezier(.12,.72,.12,1)`
+      : 'none';
+    wheel.style.transform = `rotate(${deg}deg)`;
+  }
+
+  function renderSpin(resetWheel) {
+    const n = state.count;
+    if (state.step >= n) { renderResult(); return; }
+    const person = state.order[state.step];
+    $('progress').textContent = `${state.step + 1} 人目 / ${n} 人`;
+    $('turnName').textContent = displayName(person);
+    $('turnNote').textContent = `(自分の ${person + 1} 番は出ないよ)`;
+    segments = remainingFor(person);
+    drawWheel();
+    if (resetWheel) {
+      state.rotation = 0;
+      setRotation(0, false);
+    }
+    $('spinBtn').disabled = false;
+    renderDone();
+  }
+
+  function renderDone() {
+    const ul = $('doneList');
+    ul.innerHTML = '';
+    const done = state.order.slice(0, state.step);
+    $('doneCard').classList.toggle('hidden', done.length === 0);
+    done.forEach((p) => {
+      const li = document.createElement('li');
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = displayName(p);
+      const gift = document.createElement('span');
+      gift.className = 'gift';
+      gift.textContent = `🎁 ${state.assign[p] + 1}番`;
+      li.append(nm, gift);
+      ul.appendChild(li);
+    });
+  }
+
+  function spin() {
+    if (spinning) return;
+    const person = state.order[state.step];
+    const target = state.assign[person];
+    const j = segments.indexOf(target);
+    if (j < 0) return; // ありえないはず
+    spinning = true;
+    $('spinBtn').disabled = true;
+
+    const k = segments.length;
+    const segDeg = 360 / k;
+    // セグメント内のどこで止まるかもランダムに(端すぎない範囲)
+    const within = k > 1 ? (0.15 + Math.random() * 0.7) * segDeg : Math.random() * 360;
+    const stopAt = j * segDeg + within;           // 円盤上の角度(時計回り、上が0)
+    const finalMod = (360 - stopAt) % 360;          // この角度を針(上)に持ってくる回転量
+    const cur = state.rotation;
+    const curMod = ((cur % 360) + 360) % 360;
+    const turns = 5 + randInt(3);
+    const next = cur + turns * 360 + ((finalMod - curMod + 360) % 360);
+    state.rotation = next;
+    setRotation(next, true);
+    startTicks(k);
+
+    setTimeout(() => {
+      spinning = false;
+      state.step += 1;
+      save();
+      showWin(person, target);
+    }, SPIN_MS + 150);
+  }
+  $('spinBtn').onclick = spin;
+
+  // 回転中のカチカチ音(針がセグメントの境目を越えたら鳴らす)
+  let audioCtx = null;
+  function tick() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.value = 1400;
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      o.connect(g).connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + 0.05);
+    } catch (e) {}
+  }
+  function chime() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      [784, 988, 1175, 1568].forEach((f, i) => {
+        const t = audioCtx.currentTime + i * 0.09;
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(t);
+        o.stop(t + 0.55);
+      });
+    } catch (e) {}
+  }
+  function startTicks(k) {
+    if (k < 2) return;
+    const segDeg = 360 / k;
+    let last = null;
+    const loop = () => {
+      if (!spinning) return;
+      const m = getComputedStyle(wheel).transform;
+      if (m && m !== 'none') {
+        const v = m.match(/matrix\(([^)]+)\)/);
+        if (v) {
+          const [a, b] = v[1].split(',').map(Number);
+          const deg = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+          const idx = Math.floor(((360 - deg) % 360) / segDeg);
+          if (last !== null && idx !== last) tick();
+          last = idx;
+        }
+      }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- win modal ----------
+  function showWin(person, gift) {
+    $('mWho').textContent = `${displayName(person)} がもらうのは…`;
+    $('mNum').textContent = `${gift + 1} 番!`;
+    $('nextBtn').textContent = state.step >= state.count ? '結果発表へ!' : '次の人へ';
+    $('winModal').classList.remove('hidden');
+    chime();
+    confettiBurst(90);
+    if (navigator.vibrate) navigator.vibrate(80);
+  }
+  $('nextBtn').onclick = () => {
+    $('winModal').classList.add('hidden');
+    if (state.step >= state.count) {
+      renderResult();
+    } else {
+      renderSpin(false);
+    }
+  };
+
+  // ---------- result ----------
+  function renderResult() {
+    show('result');
+    const ul = $('resultList');
+    ul.innerHTML = '';
+    // 番号順(参加者順)で表示
+    for (let p = 0; p < state.count; p++) {
+      const g = state.assign[p];
+      const li = document.createElement('li');
+      li.style.animationDelay = `${p * 0.12}s`;
+      const main = document.createElement('div');
+      main.className = 'r-main';
+      const nm = document.createElement('span');
+      nm.className = 'r-name';
+      nm.textContent = displayName(p);
+      const gf = document.createElement('span');
+      gf.className = 'r-gift';
+      gf.textContent = `🎁 ${g + 1}番`;
+      main.append(nm, gf);
+      const from = document.createElement('div');
+      from.className = 'r-from';
+      from.append('↑ ');
+      const b = document.createElement('b');
+      b.textContent = displayName(g);
+      from.append(b, ' からのプレゼント');
+      li.append(main, from);
+      ul.appendChild(li);
+    }
+    confettiBurst(160);
+  }
+  $('againBtn').onclick = startGame;
+
+  // ---------- reset ----------
+  function askReset(text, onYes) {
+    $('cText').textContent = text;
+    $('confirmModal').classList.remove('hidden');
+    $('cYes').onclick = () => { $('confirmModal').classList.add('hidden'); onYes(); };
+  }
+  $('cNo').onclick = () => $('confirmModal').classList.add('hidden');
+  const backToSetup = () => { show('setup'); renderSetup(); };
+  $('resetBtn1').onclick = () => {
+    if (spinning) return;
+    askReset('途中の結果は消えちゃうけど、最初の設定に戻る?', backToSetup);
+  };
+  $('resetBtn2').onclick = backToSetup;
+
+  // ---------- snow ----------
+  const snow = $('snow'), sctx = snow.getContext('2d');
+  let flakes = [];
+  function resizeSnow() {
+    snow.width = innerWidth * devicePixelRatio;
+    snow.height = innerHeight * devicePixelRatio;
+    const n = Math.round(Math.min(90, innerWidth / 6));
+    flakes = Array.from({ length: n }, () => ({
+      x: Math.random() * snow.width, y: Math.random() * snow.height,
+      r: (Math.random() * 2 + 1) * devicePixelRatio,
+      vy: (Math.random() * 0.6 + 0.3) * devicePixelRatio,
+      vx: (Math.random() - 0.5) * 0.3 * devicePixelRatio,
+      ph: Math.random() * Math.PI * 2,
+    }));
+  }
+  function drawSnow() {
+    sctx.clearRect(0, 0, snow.width, snow.height);
+    sctx.fillStyle = 'rgba(255,255,255,.75)';
+    for (const f of flakes) {
+      f.ph += 0.01;
+      f.y += f.vy;
+      f.x += f.vx + Math.sin(f.ph) * 0.3;
+      if (f.y > snow.height + 5) { f.y = -5; f.x = Math.random() * snow.width; }
+      sctx.beginPath();
+      sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    requestAnimationFrame(drawSnow);
+  }
+
+  // ---------- confetti ----------
+  const conf = $('confetti'), cctx = conf.getContext('2d');
+  let pieces = [], confRunning = false;
+  function resizeConf() {
+    conf.width = innerWidth * devicePixelRatio;
+    conf.height = innerHeight * devicePixelRatio;
+  }
+  function confettiBurst(n) {
+    const cols = ['#c8102e', '#f2c14e', '#2a9d63', '#fff8e7', '#ff6b8a'];
+    const d = devicePixelRatio;
+    for (let i = 0; i < n; i++) {
+      pieces.push({
+        x: conf.width / 2 + (Math.random() - 0.5) * conf.width * 0.3,
+        y: conf.height * 0.4,
+        vx: (Math.random() - 0.5) * 14 * d,
+        vy: (-Math.random() * 14 - 4) * d,
+        w: (Math.random() * 6 + 5) * d, h: (Math.random() * 8 + 6) * d,
+        rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+        c: cols[i % cols.length], life: 0,
+      });
+    }
+    if (!confRunning) { confRunning = true; requestAnimationFrame(drawConf); }
+  }
+  function drawConf() {
+    cctx.clearRect(0, 0, conf.width, conf.height);
+    const d = devicePixelRatio;
+    pieces = pieces.filter((p) => p.y < conf.height + 40 && p.life < 400);
+    for (const p of pieces) {
+      p.life++;
+      p.vy += 0.35 * d;
+      p.vx *= 0.99;
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      cctx.save();
+      cctx.translate(p.x, p.y);
+      cctx.rotate(p.rot);
+      cctx.fillStyle = p.c;
+      cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.rot * 2)));
+      cctx.restore();
+    }
+    if (pieces.length) requestAnimationFrame(drawConf);
+    else confRunning = false;
+  }
+
+  addEventListener('resize', () => { resizeSnow(); resizeConf(); });
+
+  // ---------- init ----------
+  load();
+  resizeSnow(); resizeConf(); drawSnow();
+  renderSetup();
+  if (state.phase === 'spin' && state.assign.length === state.count) {
+    show('spin');
+    renderSpin(true);
+  } else if (state.phase === 'result' && state.assign.length === state.count) {
+    renderResult();
+  } else {
+    show('setup');
+  }
+})();
+</script>
+</body>
+</html>
