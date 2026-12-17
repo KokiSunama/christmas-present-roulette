@@ -21,14 +21,16 @@
     --card-border: rgba(242, 193, 78, 0.35);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; height: 100%; overflow-x: hidden; }
   body {
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
     color: var(--text);
     background: radial-gradient(ellipse at top, var(--bg1), var(--bg2) 70%) fixed;
     overflow-x: hidden;
   }
-  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  /* キャンバスは高解像度で描くので、見た目のサイズは画面ぴったりに固定する */
+  #snow, #confetti { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #snow { z-index: 0; }
   main {
     position: relative; z-index: 1;
     max-width: 480px; margin: 0 auto;
@@ -36,9 +38,9 @@
     min-height: 100%;
   }
   h1 {
-    font-size: 1.5rem; text-align: center; margin: 8px 0 4px;
+    font-size: clamp(1.1rem, 5.6vw, 1.5rem); text-align: center; margin: 8px 0 4px; white-space: nowrap;
     color: var(--gold); text-shadow: 0 2px 8px rgba(0,0,0,.4);
-    letter-spacing: .05em;
+    letter-spacing: .02em;
   }
   .sub { text-align: center; color: var(--muted); font-size: .85rem; margin: 0 0 16px; }
   .card {
@@ -144,7 +146,7 @@
     background: rgba(0,0,0,.6); padding: 24px; animation: fade .2s;
   }
   .modal-box {
-    width: 100%; max-width: 360px; text-align: center; border-radius: 20px; padding: 24px 20px;
+    width: min(100%, 360px); justify-self: center; text-align: center; border-radius: 20px; padding: 24px 20px;
     background: linear-gradient(180deg, #1b5a40, #0d3324); border: 2px solid var(--gold);
     box-shadow: 0 10px 40px rgba(0,0,0,.6); animation: pop .35s cubic-bezier(.2,1.6,.4,1);
   }
@@ -174,7 +176,7 @@
   @keyframes rise { to { opacity: 1; transform: none; } }
 
   .stack { display: grid; gap: 10px; }
-  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+  #confetti { z-index: 20; }
 </style>
 </head>
 <body>
